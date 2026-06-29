@@ -24,6 +24,7 @@ import android.widget.TextView;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.os.Handler;
@@ -31,7 +32,7 @@ import android.os.Handler;
 
 import com.ainirobot.coreservice.client.RobotApi;
 import com.ainirobot.robotos.fragment.FailedFragment;
-import com.ainirobot.robotos.fragment.MainFragment;
+import com.ainirobot.robotos.fragment.WelcomeFragment;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -47,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         // 检查是否通过 URL scheme 打开应用
         Intent intent = getIntent();
@@ -100,7 +102,7 @@ public class MainActivity extends AppCompatActivity {
         }
         else if(RobotApi.getInstance().isApiConnectedService()
                 && RobotApi.getInstance().isActive()){
-            Fragment fragment = MainFragment.newInstance();
+            Fragment fragment = WelcomeFragment.newInstance();
             switchFragment(fragment);
         }else
         {

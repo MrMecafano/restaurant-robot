@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#1A1A2E">
+
+    <!-- Centered main content -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:orientation="vertical"
+        android:gravity="center">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Welcome!"
+            android:textColor="#FFFFFF"
+            android:textSize="64sp"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Your table guide is ready"
+            android:textColor="#AAAAAA"
+            android:textSize="24sp"
+            android:layout_marginBottom="80dp" />
+
+        <Button
+            android:id="@+id/btn_guest_arrived"
+            android:layout_width="320dp"
+            android:layout_height="80dp"
+            android:text="GUEST ARRIVED"
+            android:textSize="22sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/button_rounded" />
+
+    </LinearLayout>
+
+    <!-- Setup Map pinned to bottom-right, always visible -->
+    <Button
+        android:id="@+id/btn_map_setup"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentEnd="true"
+        android:layout_margin="16dp"
+        android:text="Setup Map"
+        android:textSize="12sp"
+        android:textColor="#444444"
+        android:background="@android:color/transparent" />
+
+</RelativeLayout>

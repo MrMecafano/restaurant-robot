@@ -125,7 +125,7 @@ public class RobotOSApplication extends Application {
     }
 
     public SkillApi getSkillApi() {
-        if (mSkillApi.isApiConnectedService()) {
+        if (mSkillApi != null && mSkillApi.isApiConnectedService()) {
             return mSkillApi;
         }
         return null;

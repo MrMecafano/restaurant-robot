@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="360dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="#1E1E2E"
+    android:padding="28dp">
+
+    <!-- Title -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Admin Access Required"
+        android:textColor="#FFFFFF"
+        android:textSize="22sp"
+        android:gravity="center"
+        android:layout_marginBottom="6dp" />
+
+    <!-- Subtitle injected at runtime -->
+    <TextView
+        android:id="@+id/pin_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textColor="#AAAAAA"
+        android:textSize="15sp"
+        android:gravity="center"
+        android:layout_marginBottom="24dp" />
+
+    <!-- 4 PIN dots -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:layout_marginBottom="24dp">
+
+        <View android:id="@+id/dot1"
+            android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_margin="10dp"
+            android:background="@drawable/pin_dot_empty" />
+        <View android:id="@+id/dot2"
+            android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_margin="10dp"
+            android:background="@drawable/pin_dot_empty" />
+        <View android:id="@+id/dot3"
+            android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_margin="10dp"
+            android:background="@drawable/pin_dot_empty" />
+        <View android:id="@+id/dot4"
+            android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_margin="10dp"
+            android:background="@drawable/pin_dot_empty" />
+
+    </LinearLayout>
+
+    <!-- Keypad rows -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center" android:layout_marginBottom="8dp">
+        <Button android:id="@+id/key1" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="1" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key2" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="2" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key3" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="3" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:background="@drawable/pin_key_bg" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center" android:layout_marginBottom="8dp">
+        <Button android:id="@+id/key4" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="4" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key5" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="5" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key6" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="6" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:background="@drawable/pin_key_bg" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center" android:layout_marginBottom="8dp">
+        <Button android:id="@+id/key7" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="7" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key8" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="8" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key9" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="9" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:background="@drawable/pin_key_bg" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center" android:layout_marginBottom="16dp">
+        <Button android:id="@+id/key_back" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="&#9003;" android:textSize="22sp" android:textColor="#AAAAAA"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key0" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="0" android:textSize="26sp" android:textColor="#FFFFFF"
+            android:layout_marginEnd="8dp" android:background="@drawable/pin_key_bg" />
+        <Button android:id="@+id/key_cancel" android:layout_width="80dp" android:layout_height="72dp"
+            android:text="Cancel" android:textSize="14sp" android:textColor="#AAAAAA"
+            android:background="@drawable/pin_key_bg" />
+    </LinearLayout>
+
+    <!-- Wrong PIN message -->
+    <TextView
+        android:id="@+id/pin_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textColor="#FF5252"
+        android:textSize="14sp"
+        android:gravity="center"
+        android:visibility="invisible" />
+
+</LinearLayout>

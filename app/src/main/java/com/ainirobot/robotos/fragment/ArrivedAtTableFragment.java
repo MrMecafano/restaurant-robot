@@ -11,6 +11,9 @@ import android.widget.TextView;
 
 import androidx.fragment.app.Fragment;
 
+import androidx.fragment.app.Fragment;
+
+import com.ainirobot.coreservice.client.Definition;
 import com.ainirobot.coreservice.client.RobotApi;
 import com.ainirobot.coreservice.client.actionbean.Pose;
 import com.ainirobot.coreservice.client.listener.ActionListener;
@@ -30,9 +33,11 @@ public class ArrivedAtTableFragment extends BaseFragment {
     private String   mTableLabel;
     private TextView mStatusText;
     private Button   mDoneBtn;
-    private volatile boolean mReturning       = false;
-    private volatile boolean mReturnDone      = false;
-    private volatile boolean mOutOfMapRetried = false;
+    private Button   mFixEntranceBtn;
+    private volatile boolean mReturning        = false;
+    private volatile boolean mReturnDone       = false;
+    private volatile boolean mOutOfMapRetried  = false;
+    private volatile boolean mRejectionRetried = false;
 
     // Held as fields: prevents GC during the 90-second navigation window.
     private ActionListener mReturnListener;
@@ -58,8 +63,9 @@ public class ArrivedAtTableFragment extends BaseFragment {
         mLocationName = getArguments().getString(ARG_LOCATION);
         mTableLabel   = getArguments().getString(ARG_LABEL);
 
-        mStatusText = root.findViewById(R.id.arrived_status_text);
-        mDoneBtn    = root.findViewById(R.id.btn_done);
+        mStatusText     = root.findViewById(R.id.arrived_status_text);
+        mDoneBtn        = root.findViewById(R.id.btn_done);
+        mFixEntranceBtn = root.findViewById(R.id.btn_fix_entrance);
 
         mStatusText.setText("Here is your " + mTableLabel + "!\nEnjoy your meal!");
         speak("Here is your table. Enjoy your meal!");
@@ -90,9 +96,11 @@ public class ArrivedAtTableFragment extends BaseFragment {
         }
         mReturnPose = entrance;
 
-        // 1-second delay so the nav service fully idles after the table navigation.
+        // Explicitly stop any lingering nav state, then wait 2 s for the service to
+        // fully reset before starting return navigation.
+        RobotApi.getInstance().stopNavigation(0);
         new Handler(Looper.getMainLooper()).postDelayed(
-            () -> doStartReturn(mReturnPose), 1000
+            () -> doStartReturn(mReturnPose), 2000
         );
     }
 
@@ -110,14 +118,11 @@ public class ArrivedAtTableFragment extends BaseFragment {
             public void onResult(int status, String response) throws RemoteException {
                 LogTools.info("Return nav onResult status=" + status + " resp=" + response);
                 cancelFallback();
-                // status=3 is the SDK's stop-acknowledgment from stopNavigation().
-                // Ignore it when a retry is pending — it is NOT a navigation result.
-                if (status == 3 && mOutOfMapRetried && !mReturnDone) {
-                    LogTools.info("Return nav: ignoring stop-ack, retry is pending");
+                // status=3 is ALWAYS the stop-ack from stopNavigation() — never a real result.
+                if (status == 3) {
+                    LogTools.info("Return nav: ignoring stop-ack");
                     return;
                 }
-                // Any other result (success or genuine failure): robot navigated as far as
-                // it could — it may now be at or near the entrance. Free the table.
                 goToWelcome(true);
             }
 
@@ -138,27 +143,55 @@ public class ArrivedAtTableFragment extends BaseFragment {
             @Override
             public void onStatusUpdate(int status, String data) throws RemoteException {
                 LogTools.info("Return nav status=" + status + " data=" + data);
-                // status 1020: "The goal is out of map or more dangerous"
-                // Fires when the path planner rejects the destination (e.g. entrance is
-                // saved against a wall). Stop nav and apply the retry/manual-return flow.
-                if (status == 1020 || (data != null && data.toLowerCase().contains("out of map"))) {
+                if (status == 1020) {
+                    // Destination out of map / near wall — handle retry/manual-return flow.
                     cancelFallback();
                     RobotApi.getInstance().stopNavigation(0);
                     LogTools.info("Return nav: Out of map (status 1020)");
                     handleOutOfMap();
+                } else if (status == 1049) {
+                    // STATUS_NAVI_NEAR_DESTINATION — robot is close, almost done.
+                    if (mActivity != null) mActivity.runOnUiThread(() ->
+                        mStatusText.setText("Almost at entrance..."));
+                } else if (status == 1051) {
+                    // STATUS_NAVI_AVOID_IMMEDIATELY — real physical obstacle blocking the path.
+                    if (mActivity != null) mActivity.runOnUiThread(() ->
+                        mStatusText.setText("Obstacle in the way!\nPlease clear the path."));
                 }
+                // STATUS_NAVI_AVOID (1018) = local path replanning — fires constantly during
+                // normal movement, NOT a real obstacle. Ignore to avoid confusing "obstacle" text.
+                // STATUS_NAVI_AVOID_END (1019) = local planner recovered — also ignore.
             }
         };
 
-        int rc = RobotApi.getInstance().startNavigation(0, entrance, 1.5, 90_000L, mReturnListener);
+        // Use name-based navigation to "Stand-by Point" — this is the same approach used by
+        // OverSea_Leading (OrionStar's own guest-leading app, usher_place="Stand-by Point").
+        // Name-based nav uses the system's validated coordinates from place.json, bypassing
+        // the 1020 "out of map" error that fires when our custom entrance coords are near a wall.
+        // 1.0m deviation: robot stops 1m from Stand-by Point, well before the wall/obstacle
+        // that caused STATUS_NAVI_AVOID at 20cm. OverSea_Leading uses the same place name.
+        int rc = RobotApi.getInstance().startNavigation(0, "Stand-by Point", 1.0, 90_000L, mReturnListener);
 
         if (rc != 0) {
-            // startNavigation rejected — no callbacks will fire.
+            // Name-based nav rejected — fall back to our stored entrance Pose.
+            LogTools.info("Name-based nav rejected rc=" + rc + ", falling back to stored entrance pose");
+            rc = RobotApi.getInstance().startNavigation(0, entrance, 0.5, 90_000L, mReturnListener);
+        }
+
+        if (rc != 0) {
             cancelFallback();
-            LogTools.info("Return nav: startNavigation rejected rc=" + rc);
-            // Robot is still at the table — keep it occupied so staff can see it's in use.
-            showManualReturnMessage();
-            mReturning = false;
+            LogTools.info("Return nav: both name-based and pose-based rejected rc=" + rc);
+            if (!mRejectionRetried) {
+                mRejectionRetried = true;
+                if (mActivity != null) mActivity.runOnUiThread(() ->
+                    mStatusText.setText("Starting return navigation...\nPlease wait."));
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (!mReturnDone) doStartReturn(mReturnPose);
+                }, 2000);
+            } else {
+                showManualReturnMessage();
+                mReturning = false;
+            }
         } else {
             mFallbackHandler.postDelayed(mFallbackRunnable, 95_000L);
         }
@@ -195,13 +228,21 @@ public class ArrivedAtTableFragment extends BaseFragment {
         if (mActivity != null) {
             mActivity.runOnUiThread(() -> {
                 mStatusText.setText(
-                    "Could not navigate back automatically.\n" +
-                    "Please guide the robot to the entrance manually,\n" +
-                    "then tap GO TO MENU.");
+                    "Entrance position is near a wall or map edge.\n\n" +
+                    "Go to Setup Map and re-save the Entrance\n" +
+                    "at least 1–2 m away from all walls.\n\n" +
+                    "Or guide the robot manually, then tap GO TO MENU.");
                 mDoneBtn.setText("GO TO MENU");
                 mDoneBtn.setEnabled(true);
-                // false = robot is still at the table; don't free it.
                 mDoneBtn.setOnClickListener(v -> goToWelcome(false));
+                if (mFixEntranceBtn != null) {
+                    mFixEntranceBtn.setVisibility(View.VISIBLE);
+                    mFixEntranceBtn.setOnClickListener(v -> {
+                        // Free the table so the grid resets, then open Setup Map.
+                        TableManager.getInstance().setEmpty(mLocationName);
+                        switchFragment(MapSetupFragment.newInstance());
+                    });
+                }
             });
         }
     }
@@ -217,6 +258,8 @@ public class ArrivedAtTableFragment extends BaseFragment {
     private void goToWelcome(boolean releaseTable) {
         if (mReturnDone) return;
         mReturnDone = true;
+        // Always stop nav on exit — ensures the nav service is clean for the next trip.
+        RobotApi.getInstance().stopNavigation(0);
         if (releaseTable) {
             TableManager.getInstance().setEmpty(mLocationName);
         }

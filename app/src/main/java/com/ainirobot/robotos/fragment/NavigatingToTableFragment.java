@@ -13,14 +13,12 @@ import com.ainirobot.coreservice.client.Definition;
 import com.ainirobot.coreservice.client.RobotApi;
 import com.ainirobot.coreservice.client.actionbean.Pose;
 import com.ainirobot.coreservice.client.listener.ActionListener;
-import com.ainirobot.coreservice.client.listener.CommandListener;
 import com.ainirobot.robotos.LocationStore;
 import com.ainirobot.robotos.LogTools;
 import com.ainirobot.robotos.R;
 import com.ainirobot.robotos.TableManager;
 import com.ainirobot.robotos.application.RobotOSApplication;
 
-import org.json.JSONObject;
 
 public class NavigatingToTableFragment extends BaseFragment {
 
@@ -31,7 +29,9 @@ public class NavigatingToTableFragment extends BaseFragment {
     private String mTableLabel;
     private TextView mStatusText;
     private Button mCancelBtn;
-    private boolean mNavigationDone = false;
+    private boolean mNavigationDone  = false;
+    private boolean m1020Retried     = false;
+    private Pose    mDest;
 
     public static Fragment newInstance(String locationName, String tableLabel) {
         NavigatingToTableFragment f = new NavigatingToTableFragment();
@@ -70,25 +70,8 @@ public class NavigatingToTableFragment extends BaseFragment {
         mStatusText.setText("Heading to " + mTableLabel + "...\nPlease follow me!");
         speak("Welcome! Please follow me, I will guide you to " + mTableLabel);
 
-        // Snapshot current position as the entrance to return to after guiding.
-        // This runs concurrently with startNavigation — getPosition is read-only.
-        RobotApi.getInstance().getPosition(0, new CommandListener() {
-            @Override
-            public void onResult(int result, String message) {
-                try {
-                    JSONObject pos = new JSONObject(message);
-                    float x     = (float) pos.getDouble(Definition.JSON_NAVI_POSITION_X);
-                    float y     = (float) pos.getDouble(Definition.JSON_NAVI_POSITION_Y);
-                    float theta = (float) pos.getDouble(Definition.JSON_NAVI_POSITION_THETA);
-                    LocationStore.save(context, "entrance", x, y, theta);
-                    LogTools.info("Auto-saved return point: x=" + x + " y=" + y);
-                } catch (Exception e) {
-                    LogTools.info("getPosition failed, keeping stored entrance: " + e);
-                }
-            }
-        });
-
-        startNavigation(dest);
+        mDest = dest;
+        startNavigation(dest, 0.5);
         return root;
     }
 
@@ -98,8 +81,8 @@ public class NavigatingToTableFragment extends BaseFragment {
         }
     }
 
-    private void startNavigation(Pose dest) {
-        RobotApi.getInstance().startNavigation(0, dest, 1.5, 60_000L,
+    private void startNavigation(Pose dest, double deviation) {
+        RobotApi.getInstance().startNavigation(0, dest, deviation, 120_000L,
             new ActionListener() {
                 @Override
                 public void onResult(int status, String response) throws RemoteException {
@@ -125,7 +108,6 @@ public class NavigatingToTableFragment extends BaseFragment {
                     mNavigationDone = true;
                     LogTools.info("Nav error " + errorCode + ": " + errorString);
 
-                    // Robot is already within arrival distance — treat as success
                     if (errorCode == Definition.ERROR_IN_DESTINATION) {
                         TableManager.getInstance().setOccupied(mLocationName);
                         if (mActivity != null) {
@@ -158,13 +140,37 @@ public class NavigatingToTableFragment extends BaseFragment {
 
                 @Override
                 public void onStatusUpdate(int status, String data) throws RemoteException {
+                    LogTools.info("Nav onStatusUpdate status=" + status + " data=" + data);
                     switch (status) {
-                        case Definition.STATUS_NAVI_AVOID:
-                            updateStatus("Obstacle detected, rerouting...\nPlease wait."); break;
-                        case Definition.STATUS_NAVI_AVOID_END:
+                        case Definition.STATUS_START_NAVIGATION:   // 1014
                             updateStatus("Heading to " + mTableLabel + "...\nPlease follow me!"); break;
-                        case Definition.STATUS_START_NAVIGATION:
-                            updateStatus("Starting navigation to " + mTableLabel + "..."); break;
+                        case Definition.STATUS_NAVI_NEAR_DESTINATION: // 1049
+                            updateStatus("Almost at " + mTableLabel + "..."); break;
+                        case 1051: // STATUS_NAVI_AVOID_IMMEDIATELY — real physical obstacle
+                            updateStatus("Obstacle ahead!\nPlease clear the path."); break;
+                        case 1020: // STATUS_NAVI_OUT_MAP — position near wall/map edge
+                            // SDK fires no further callbacks after 1020. Auto-retry with
+                            // wider deviation so the planner targets a point away from the wall.
+                            if (mNavigationDone) return;
+                            if (!m1020Retried) {
+                                m1020Retried = true;
+                                LogTools.info("Nav 1020: retrying " + mTableLabel + " with 1.0m deviation");
+                                RobotApi.getInstance().stopNavigation(0);
+                                updateStatus("Adjusting approach to " + mTableLabel + "...");
+                                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                    () -> { if (!mNavigationDone) startNavigation(mDest, 1.0); }, 800);
+                            } else {
+                                mNavigationDone = true;
+                                LogTools.info("Nav 1020 after retry — giving up");
+                                RobotApi.getInstance().stopNavigation(0);
+                                updateStatus(mTableLabel + " is too close to a wall to navigate to.\n\nMove robot at least 0.5m from walls,\nre-save in Setup Map, then tap BACK.");
+                                speak("Sorry, I cannot reach that table.");
+                                if (mActivity != null) mActivity.runOnUiThread(() -> mCancelBtn.setText("BACK"));
+                            }
+                            break;
+                        // STATUS_NAVI_AVOID (1018) = local planner replanning — fires constantly
+                        // during normal navigation. Do NOT show "obstacle" — it's misleading.
+                        // STATUS_NAVI_AVOID_END (1019) = local planner succeeded — same, ignore.
                     }
                 }
             }
@@ -178,12 +184,9 @@ public class NavigatingToTableFragment extends BaseFragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        // Only stop if navigation is still active. When mNavigationDone is true the SDK
-        // already completed or we already called stop in the cancel handler — calling stop
-        // again on a finished navigation is NOT a no-op on this SDK and leaves the service
-        // in a half-reset state that blocks the return startNavigation in ArrivedAtTableFragment.
-        if (!mNavigationDone) {
-            RobotApi.getInstance().stopNavigation(0);
-        }
+        // Always stop — ensures the nav service is fully idle before ArrivedAtTableFragment
+        // starts return navigation. The stop-ack (status=3) that comes back is ignored by
+        // both this listener (mNavigationDone guard) and the return listener (status=3 guard).
+        RobotApi.getInstance().stopNavigation(0);
     }
 }

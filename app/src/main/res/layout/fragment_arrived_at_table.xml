@@ -35,4 +35,15 @@
         android:textColor="#FFFFFF"
         android:background="@drawable/button_rounded" />
 
+    <Button
+        android:id="@+id/btn_fix_entrance"
+        android:layout_width="320dp"
+        android:layout_height="64dp"
+        android:layout_marginTop="16dp"
+        android:text="FIX ENTRANCE IN SETUP MAP"
+        android:textSize="15sp"
+        android:textColor="#FFCC80"
+        android:background="@android:color/transparent"
+        android:visibility="gone" />
+
 </LinearLayout>

@@ -122,7 +122,7 @@ public class MapSetupFragment extends BaseFragment {
                             "Then tap Re-check."
                         );
                     } else {
-                        mDebugText.setText("map: " + message);
+                        mDebugText.setText("map: " + message + "  |  return point: Stand-by Point");
                         checkLocalization();
                     }
                 });
@@ -149,12 +149,12 @@ public class MapSetupFragment extends BaseFragment {
                             "4. Confirm, then tap Re-check here."
                         );
                     } else {
-                        mStatusText.setText("Ready — drive robot to each spot and tap its button");
+                        mStatusText.setText("Ready — drive robot to each table and tap its button");
                         mStatusText.setTextColor(0xFF4CAF50);
                         mInstructionsText.setText(
-                            "Move robot to each position below, then tap its button to save.\n\n" +
-                            "IMPORTANT for Entrance: save it at least 1–2 m away from any wall " +
-                            "so the robot can navigate back to it automatically.");
+                            "Move robot to each TABLE below, then tap its button to save.\n\n" +
+                            "The robot automatically returns to 'Stand-by Point' after guiding " +
+                            "guests — no entrance setup needed. Just save the 6 table positions.");
                         for (int i = 0; i < mButtons.size(); i++) {
                             Button b = mButtons.get(i);
                             b.setEnabled(true);
